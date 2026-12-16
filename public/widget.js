@@ -12,10 +12,14 @@
   const SP=["Wedding outfit ideas","Cocktail party look","Kurta sets for festive","Any current offers?"];
   const DP=["Black kurta bundi for a Kashmir cocktail","Ivory sherwani with gold dori work","Modern bandhgala for a Goa sangeet"];
 
+  const WA_HELLO = "https://wa.me/"+WA+"?text="+encodeURIComponent("Hi Asuka! I have a question.");
+  const ICON_MSG = c=>`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.6A8.5 8.5 0 1 1 21 11.5z"/><circle cx="8.3" cy="11.5" r=".6" fill="${c}"/><circle cx="12.3" cy="11.5" r=".6" fill="${c}"/><circle cx="16.3" cy="11.5" r=".6" fill="${c}"/></svg>`;
+  const ICON_WA = (c,sz)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5z" fill="none" stroke="${c}" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.7 7.6c.2-.4.5-.4.8-.4h.5c.2 0 .4.1.5.4l.8 1.9c.1.2 0 .5-.1.7l-.6.7c-.1.2-.1.4 0 .6.6 1.1 1.5 2 2.6 2.6.2.1.4.1.6 0l.7-.6c.2-.2.5-.2.7-.1l1.9.8c.3.1.4.3.4.5v.5c0 .3-.1.6-.4.8-.6.4-1.4.6-2.2.4-3-.8-5.5-3.3-6.3-6.3-.2-.8 0-1.6.4-2.2z" fill="${c}"/></svg>`;
+
   let S = loadState();
   function loadState() {
-    try { const s = localStorage.getItem("asuka_chat"); if (s) { const p = JSON.parse(s); p.open=false;p.loading=false;p.recording=false;p.uploaded=null; return p; } } catch(e) {}
-    return {open:false,mode:"style",messages:[],input:"",loading:false,history:[],uploaded:null,recording:false};
+    try { const s = localStorage.getItem("asuka_chat"); if (s) { const p = JSON.parse(s); p.open=false;p.view="choose";p.loading=false;p.recording=false;p.uploaded=null; return p; } } catch(e) {}
+    return {open:false,view:"choose",mode:"style",messages:[],input:"",loading:false,history:[],uploaded:null,recording:false};
   }
   function saveState() { try { localStorage.setItem("asuka_chat", JSON.stringify({mode:S.mode,messages:S.messages.slice(-40),history:S.history.slice(-40)})); } catch(e) {} }
 
@@ -146,14 +150,20 @@
   function sw(m){S.mode=m;S.messages=[];S.history=[];S.uploaded=null;saveState();render()}
   function clearChat(){S.messages=[];S.history=[];saveState();render()}
 
-  function render(){shadow.innerHTML=`<style>${css()}</style>${S.open?panel():""}${bubble()}`;bindEvents();if(S.open)scroll()}
+  function render(){shadow.innerHTML=`<style>${css()}</style>${S.open?(S.view==="ai"?panel():chooser()):""}${bubble()}`;bindEvents();if(S.open&&S.view==="ai")scroll()}
 
-  function bubble(){return `<button class="bbl">${S.open?`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${CR}" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`:`<span class="ba">A</span><span class="bai">AI</span><span class="bd"></span>`}</button>${!S.open?`<div class="tip">Need styling help? <em>Ask Asuka AI</em></div>`:""}`}
+  function bubble(){return `<button class="bbl" aria-label="${S.open?"Close chat":"Chat with Asuka"}">${S.open?`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${CR}" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`:`${ICON_MSG(CR)}<span class="bd"></span>`}</button>${!S.open?`<div class="tip">Need help? <em>Chat on WhatsApp</em> or <em>ask Asuka AI</em></div>`:""}`}
+
+  function chooser(){return `<div class="chs" role="dialog" aria-label="Choose how to chat">
+    <div class="chh"><div><div class="cht">Hi there! 👋</div><div class="chst">How would you like to chat with Asuka Couture?</div></div><button class="cls" aria-label="Close">&times;</button></div>
+    <a class="opt owa" href="${WA_HELLO}" target="_blank" rel="noopener"><span class="oic oicw">${ICON_WA("#fff",22)}</span><span class="otx"><span class="otl">Chat on WhatsApp</span><span class="ots">Talk to our team</span></span><span class="oar">›</span></a>
+    <button class="opt oai" data-ai="1"><span class="oic oica">A<em>AI</em></span><span class="otx"><span class="otl">Ask Asuka AI Stylist</span><span class="ots">Instant outfit ideas and custom designs</span></span><span class="oar">›</span></button>
+  </div>`}
 
   function panel(){return `<div class="pnl">
     <div class="hdr">
-      <div class="ht"><div class="hb"><div class="hi">A</div><div><div class="htl"><span class="ab">AI</span> Asuka Stylist</div><div class="hs"><span class="od"></span> Style advisor & design creator</div></div></div>
-        <div style="display:flex;align-items:center;gap:4px">${S.messages.length?`<button class="clr" title="Clear chat">🗑</button>`:""}<button class="cls">&times;</button></div>
+      <div class="ht"><div class="hb"><button class="bk" title="Back to chat options" aria-label="Back to chat options">‹</button><div class="hi">A</div><div><div class="htl"><span class="ab">AI</span> Asuka Stylist</div><div class="hs"><span class="od"></span> Style advisor & design creator</div></div></div>
+        <div style="display:flex;align-items:center;gap:4px"><a class="hwa" href="${WA_HELLO}" target="_blank" rel="noopener" title="Chat on WhatsApp">${ICON_WA("#fff",14)}<span>WhatsApp</span></a>${S.messages.length?`<button class="clr" title="Clear chat">🗑</button>`:""}<button class="cls">&times;</button></div>
       </div>
       <div class="tabs"><button class="tab ${S.mode==="style"?"on":""}" data-m="style"><span class="tl">Style Me</span><span class="ts">Shop collection</span></button><button class="tab ${S.mode==="design"?"on":""}" data-m="design"><span class="tl">Create Design</span><span class="ts">Design something new</span></button></div>
     </div>
@@ -188,7 +198,9 @@
   function typing(){return `<div class="mr mbr"><div class="av">A</div><div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></div>`}
 
   function bindEvents(){
-    shadow.querySelector(".bbl")?.addEventListener("click",()=>{S.open=!S.open;render()});
+    shadow.querySelector(".bbl")?.addEventListener("click",()=>{S.open=!S.open;if(S.open)S.view="choose";render()});
+    shadow.querySelector("[data-ai]")?.addEventListener("click",()=>{S.view="ai";render()});
+    shadow.querySelector(".bk")?.addEventListener("click",()=>{S.view="choose";render()});
     shadow.querySelector(".cls")?.addEventListener("click",()=>{S.open=false;render()});
     shadow.querySelector(".clr")?.addEventListener("click",clearChat);
     shadow.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>sw(t.dataset.m)));
@@ -220,6 +232,13 @@
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&family=Outfit:wght@300;400;500;600&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
 .bbl{position:fixed;bottom:24px;right:24px;z-index:2147483647;width:58px;height:58px;border-radius:50%;background:${B};border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 4px 20px rgba(139,101,77,.35);transition:transform .2s;-webkit-tap-highlight-color:transparent}.bbl:hover{transform:scale(1.05)}.bbl:active{transform:scale(.95)}
+.chs{position:fixed;bottom:94px;right:24px;z-index:2147483647;width:320px;max-width:calc(100vw - 32px);background:${W};border-radius:16px;border:1px solid ${CK};box-shadow:0 8px 40px rgba(139,101,77,.16);padding:16px;display:flex;flex-direction:column;gap:10px;animation:si .3s cubic-bezier(.22,1,.36,1)}
+.chh{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:2px}.cht{font-family:'Playfair Display',serif;font-size:17px;color:${TD};font-weight:500}.chst{font-size:12px;color:${TM};margin-top:3px;line-height:1.4}
+.opt{display:flex;align-items:center;gap:12px;width:100%;background:${CR};border:1px solid ${CK};border-radius:12px;padding:12px;cursor:pointer;text-decoration:none;color:inherit;text-align:left;font-family:'Outfit',sans-serif;transition:.2s;-webkit-tap-highlight-color:transparent}.opt:hover{border-color:${B};transform:translateY(-1px)}
+.oic{width:40px;height:40px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;flex-shrink:0}.oicw{background:#25D366}.oica{background:${B};font-family:'Playfair Display',serif;font-size:16px;color:${CR};font-weight:600;line-height:1}.oica em{font-style:normal;font-family:'Outfit',sans-serif;font-size:6px;letter-spacing:1px;opacity:.7}
+.otx{flex:1;min-width:0}.otl{display:block;font-size:13.5px;font-weight:600;color:${TD}}.ots{display:block;font-size:11px;color:${TM};margin-top:2px}.oar{font-size:20px;color:${TL}}
+.hwa{display:inline-flex;align-items:center;gap:4px;background:#25D366;color:#fff;text-decoration:none;font-size:10.5px;font-weight:600;border-radius:12px;padding:4px 9px 4px 7px;margin-right:2px}.hwa:hover{background:#1da851}
+.bk{background:none;border:none;cursor:pointer;color:${TL};font-size:24px;line-height:1;padding:0 4px 2px 0}.bk:hover{color:${B}}
 .ba{font-family:'Playfair Display',serif;font-size:18px;color:${CR};font-weight:600;line-height:1}.bai{font-size:6px;color:rgba(245,240,232,.6);letter-spacing:1px;font-weight:600}.bd{position:absolute;top:-1px;right:-1px;width:14px;height:14px;border-radius:50%;background:#c0392b;border:2.5px solid #fff}
 .tip{position:fixed;bottom:90px;right:24px;z-index:2147483646;background:#fff;border:1px solid ${CK};border-radius:10px;padding:10px 14px;box-shadow:0 2px 12px rgba(139,101,77,.1);font-size:12px;color:${TD};font-weight:500;white-space:nowrap;animation:fu .4s ease 2s both}.tip em{font-family:'Playfair Display',serif;color:${B}}.tip::after{content:'';position:absolute;bottom:-6px;right:24px;width:12px;height:12px;background:#fff;border:1px solid ${CK};border-top:none;border-left:none;transform:rotate(45deg)}
 .pnl{position:fixed;bottom:94px;right:24px;z-index:2147483647;width:400px;max-width:calc(100vw - 32px);height:620px;max-height:78vh;background:${W};border-radius:18px;border:1px solid ${CK};box-shadow:0 8px 40px rgba(139,101,77,.14);display:flex;flex-direction:column;overflow:hidden;animation:si .3s cubic-bezier(.22,1,.36,1)}
@@ -275,7 +294,7 @@
 @keyframes fi{from{opacity:0}to{opacity:1}}
 @keyframes td{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-3px)}}
 @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
-@media(max-width:600px){.pnl{position:fixed;top:0;bottom:0;left:0;right:0;width:100%;height:100%;max-height:100%;border-radius:0;border:none;animation:msi .25s ease}.bbl{bottom:16px;right:16px;width:52px;height:52px}.ba{font-size:16px}.bai{font-size:5px}.tip{display:none}.hdr{padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top))}.hi{width:30px;height:30px;font-size:13px}.htl{font-size:13px}.msgs{padding:12px 10px}.ia{padding:6px 10px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.ta{font-size:14px}.pc{min-width:125px;max-width:145px}.pi{height:95px}.dim{height:220px}.cls{font-size:28px;padding:6px}}
+@media(max-width:600px){.pnl{position:fixed;top:0;bottom:0;left:0;right:0;width:100%;height:100%;max-height:100%;border-radius:0;border:none;animation:msi .25s ease}.bbl{bottom:16px;right:16px;width:52px;height:52px}.ba{font-size:16px}.bai{font-size:5px}.tip{display:none}.chs{bottom:80px;right:12px;left:12px;width:auto;max-width:none}.hdr{padding:12px 14px 10px;padding-top:max(12px,env(safe-area-inset-top))}.hi{width:30px;height:30px;font-size:13px}.htl{font-size:13px}.msgs{padding:12px 10px}.ia{padding:6px 10px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.ta{font-size:14px}.pc{min-width:125px;max-width:145px}.pi{height:95px}.dim{height:220px}.cls{font-size:28px;padding:6px}}
 @keyframes msi{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)}}
 `}
 
