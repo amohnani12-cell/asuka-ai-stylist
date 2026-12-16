@@ -34,7 +34,8 @@ const CASES = [
 export async function GET(request) {
   if (new URL(request.url).searchParams.get("k") !== KEY) return NextResponse.json({ error: "no" }, { status: 403 });
   const out = [];
-  for (const c of CASES) {
+  const reps = Number(new URL(request.url).searchParams.get("reps") || 1);
+  for (let n = 0; n < reps; n++) for (const c of CASES) {
     const r = await chat(new Request("http://local/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: c.messages, mode: "style", clientProducts: c.products }) }));
     const j = await r.json();
     out.push({ case: c.name, status: r.status, reply: j.reply, cards: (j.products || []).map(p => p.title) });
