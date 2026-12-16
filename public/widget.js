@@ -16,6 +16,12 @@
   const ICON_MSG = c=>`<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3.5 20.5l1.4-4.6A8.5 8.5 0 1 1 21 11.5z"/><circle cx="8.3" cy="11.5" r=".6" fill="${c}"/><circle cx="12.3" cy="11.5" r=".6" fill="${c}"/><circle cx="16.3" cy="11.5" r=".6" fill="${c}"/></svg>`;
   const ICON_WA = (c,sz)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 0 0-8.2 14.3L2.5 21.5l4.8-1.3A9.5 9.5 0 1 0 12 2.5z" fill="none" stroke="${c}" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.7 7.6c.2-.4.5-.4.8-.4h.5c.2 0 .4.1.5.4l.8 1.9c.1.2 0 .5-.1.7l-.6.7c-.1.2-.1.4 0 .6.6 1.1 1.5 2 2.6 2.6.2.1.4.1.6 0l.7-.6c.2-.2.5-.2.7-.1l1.9.8c.3.1.4.3.4.5v.5c0 .3-.1.6-.4.8-.6.4-1.4.6-2.2.4-3-.8-5.5-3.3-6.3-6.3-.2-.8 0-1.6.4-2.2z" fill="${c}"/></svg>`;
 
+  let tipGone = false;
+  try { tipGone = sessionStorage.getItem("asuka_tip_seen") === "1"; sessionStorage.setItem("asuka_tip_seen","1"); } catch(e) {}
+  function hideTip(){ if(tipGone) return; tipGone = true; const t = shadow.querySelector(".tip"); if(t){ t.classList.add("gone"); setTimeout(()=>t.remove(), 400); } }
+  setTimeout(hideTip, 8000);
+  window.addEventListener("scroll", hideTip, {passive:true, once:true});
+
   let S = loadState();
   function loadState() {
     try { const s = localStorage.getItem("asuka_chat"); if (s) { const p = JSON.parse(s); p.open=false;p.view="choose";p.loading=false;p.recording=false;p.uploaded=null; return p; } } catch(e) {}
@@ -152,7 +158,7 @@
 
   function render(){shadow.innerHTML=`<style>${css()}</style>${S.open?(S.view==="ai"?panel():chooser()):""}${bubble()}`;bindEvents();if(S.open&&S.view==="ai")scroll()}
 
-  function bubble(){return `<button class="bbl" aria-label="${S.open?"Close chat":"Chat with Asuka"}">${S.open?`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${CR}" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`:`${ICON_MSG(CR)}<span class="bd"></span>`}</button>${!S.open?`<div class="tip">Need help? <em>Chat on WhatsApp</em> or <em>ask Asuka AI</em></div>`:""}`}
+  function bubble(){return `<button class="bbl" aria-label="${S.open?"Close chat":"Chat with Asuka"}">${S.open?`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${CR}" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`:`${ICON_MSG(CR)}<span class="bd"></span>`}</button>${!S.open&&!tipGone?`<div class="tip">Need help? <em>Chat on WhatsApp</em> or <em>ask Asuka AI</em></div>`:""}`}
 
   function chooser(){return `<div class="chs" role="dialog" aria-label="Choose how to chat">
     <div class="chh"><div><div class="cht">Hi there! 👋</div><div class="chst">How would you like to chat with Asuka Couture?</div></div><button class="cls" aria-label="Close">&times;</button></div>
@@ -198,7 +204,7 @@
   function typing(){return `<div class="mr mbr"><div class="av">A</div><div class="dots"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div></div>`}
 
   function bindEvents(){
-    shadow.querySelector(".bbl")?.addEventListener("click",()=>{S.open=!S.open;if(S.open)S.view="choose";render()});
+    shadow.querySelector(".bbl")?.addEventListener("click",()=>{hideTip();tipGone=true;S.open=!S.open;if(S.open)S.view="choose";render()});
     shadow.querySelector("[data-ai]")?.addEventListener("click",()=>{S.view="ai";render()});
     shadow.querySelector(".bk")?.addEventListener("click",()=>{S.view="choose";render()});
     shadow.querySelector(".cls")?.addEventListener("click",()=>{S.open=false;render()});
@@ -240,7 +246,7 @@
 .hwa{display:inline-flex;align-items:center;gap:4px;background:#25D366;color:#fff;text-decoration:none;font-size:10.5px;font-weight:600;border-radius:12px;padding:4px 9px 4px 7px;margin-right:2px}.hwa:hover{background:#1da851}
 .bk{background:none;border:none;cursor:pointer;color:${TL};font-size:24px;line-height:1;padding:0 4px 2px 0}.bk:hover{color:${B}}
 .ba{font-family:'Playfair Display',serif;font-size:18px;color:${CR};font-weight:600;line-height:1}.bai{font-size:6px;color:rgba(245,240,232,.6);letter-spacing:1px;font-weight:600}.bd{position:absolute;top:-1px;right:-1px;width:14px;height:14px;border-radius:50%;background:#c0392b;border:2.5px solid #fff}
-.tip{position:fixed;bottom:90px;right:24px;z-index:2147483646;background:#fff;border:1px solid ${CK};border-radius:10px;padding:10px 14px;box-shadow:0 2px 12px rgba(139,101,77,.1);font-size:12px;color:${TD};font-weight:500;white-space:nowrap;animation:fu .4s ease 2s both}.tip em{font-family:'Playfair Display',serif;color:${B}}.tip::after{content:'';position:absolute;bottom:-6px;right:24px;width:12px;height:12px;background:#fff;border:1px solid ${CK};border-top:none;border-left:none;transform:rotate(45deg)}
+.tip{position:fixed;bottom:88px;right:24px;z-index:2147483646;background:#fff;border:1px solid ${CK};border-radius:10px;padding:7px 11px;transition:opacity .35s,transform .35s;box-shadow:0 2px 12px rgba(139,101,77,.1);font-size:11px;color:${TD};font-weight:500;white-space:nowrap;animation:fu .4s ease 1.5s both}.tip.gone{opacity:0;transform:translateY(6px);pointer-events:none}.tip em{font-family:'Playfair Display',serif;color:${B}}.tip::after{content:'';position:absolute;bottom:-6px;right:24px;width:12px;height:12px;background:#fff;border:1px solid ${CK};border-top:none;border-left:none;transform:rotate(45deg)}
 .pnl{position:fixed;bottom:94px;right:24px;z-index:2147483647;width:400px;max-width:calc(100vw - 32px);height:620px;max-height:78vh;background:${W};border-radius:18px;border:1px solid ${CK};box-shadow:0 8px 40px rgba(139,101,77,.14);display:flex;flex-direction:column;overflow:hidden;animation:si .3s cubic-bezier(.22,1,.36,1)}
 .hdr{padding:14px 16px 12px;border-bottom:1px solid ${CK};background:linear-gradient(180deg,rgba(139,101,77,.04),transparent);flex-shrink:0}
 .ht{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}.hb{display:flex;align-items:center;gap:10px}
