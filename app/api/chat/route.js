@@ -95,6 +95,8 @@ async function executeTool(name, input) {
         ? { type: "store", data: STORE_INFO[city], text: `Store info for ${city}.` }
         : { type: "stores", data: STORE_INFO, text: "All stores." };
     }
+    case "search_products":
+      return { type: "info", text: "Product cards are shown by the widget in Style Me mode. Ask the customer to tap the Style Me tab to browse the live collection." };
     default: return { type: "error", text: `Unknown tool: ${name}` };
   }
 }
@@ -123,11 +125,12 @@ export async function POST(request) {
     }
 
     const modeCtx = mode === "design"
-      ? "\n\nDESIGN MODE. Gather vision quickly (1-2 questions max), then use generate_design_brief. Write an extremely detailed image_prompt for luxury Indian menswear."
+      ? "\n\nDESIGN MODE. Gather vision quickly (1-2 questions max), then use generate_design_brief. Write an extremely detailed image_prompt for luxury Indian menswear. In this mode no product cards are shown. If the customer asks to see ready-made pieces from the collection, tell them to tap the Style Me tab at the top to browse the live collection. Never say the catalog is unavailable or that you are having trouble reaching it."
       : `\n\nSTYLE ME MODE. The widget searched asukacouture.com and is showing product cards.${productContext || "\n\nNo products were found for this search. DON'T say 'I can't access the catalog'. Instead say 'I couldn't find an exact match for that — could you try a different garment type like kurta set, sherwani, or bandhgala?' Also suggest WhatsApp +91 9063356542 for personalized help."}\n\nKeep your response concise — 2-3 sentences max since the products are already visible as cards. Don't repeat all product names — just highlight 1-2 standout picks and give a styling tip.`;
 
-    // Remove search_products tool in style mode (widget handles it)
-    const tools = mode === "design" ? TOOLS : TOOLS.filter(t => t.name !== "search_products");
+    // The server can't search the catalog (Shopify blocks Vercel); the widget does it in the browser.
+    // So never offer search_products to the model, in any mode.
+    const tools = TOOLS.filter(t => t.name !== "search_products");
 
     // Stable prompt first (cached), per-request context after it
     const system = [
