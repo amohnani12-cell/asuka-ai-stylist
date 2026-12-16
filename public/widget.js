@@ -38,7 +38,8 @@
       const d = await r.json();
       return (d.resources?.results?.products || []).map(p => {
         const pr = parseFloat(p.price), cp = parseFloat(p.compare_at_price_max||p.compare_at_price||0), sale = cp>0&&cp>pr;
-        return { title:p.title, handle:p.handle, type:p.type||"", price:`₹${pr.toLocaleString("en-IN")}`, priceRaw:pr, onSale:sale, discount:sale?Math.round(((cp-pr)/cp)*100):0, compareAtPrice:sale?`₹${cp.toLocaleString("en-IN")}`:null, image:p.image||p.featured_image?.url||null, url:`/products/${p.handle}` };
+        const desc = String(p.body||"").replace(/<[^>]*>/g," ").replace(/&[a-z#0-9]+;/gi," ").replace(/\s+/g," ").trim().slice(0,220);
+        return { title:p.title, handle:p.handle, type:p.type||"", desc, price:`₹${pr.toLocaleString("en-IN")}`, priceRaw:pr, onSale:sale, discount:sale?Math.round(((cp-pr)/cp)*100):0, compareAtPrice:sale?`₹${cp.toLocaleString("en-IN")}`:null, image:p.image||p.featured_image?.url||null, url:`/products/${p.handle}` };
       });
     } catch(e) { return []; }
   }

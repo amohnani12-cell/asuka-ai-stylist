@@ -119,14 +119,14 @@ export async function POST(request) {
     if (clientProducts?.length) {
       productContext = "\n\n[NEW PRODUCT CARDS FOR THIS REPLY]: the widget just searched the live store and will show these cards under your reply. Cards from your earlier replies stay visible higher up in the chat.\n" +
         clientProducts.map((p, i) =>
-          `${i+1}. "${p.title}" — ${p.price}${p.onSale ? ` (was ${p.compareAtPrice}, ${p.discount}% OFF!)` : ""}`
+          `${i+1}. "${p.title}" — ${p.price}${p.onSale ? ` (was ${p.compareAtPrice}, ${p.discount}% OFF!)` : ""}${p.type ? ` — ${String(p.type).slice(0, 40)}` : ""}${p.desc ? `. ${String(p.desc).slice(0, 300)}` : ""}`
         ).join("\n") +
         "\n\n[RULES]:\n- Products you named in your earlier replies are real, and their cards are still in the chat. Never correct, retract or apologise for them, and never say they aren't showing. Just answer the new question.\n- For NEW suggestions, only use products from the list above, by their EXACT title\n- The customer sees these as cards with images — don't describe what they look like\n- Give styling tips for the products SHOWN, not imaginary products\n- If these don't match what the customer asked for, say 'Here are some pieces from our collection that could work' and explain why\n- Highlight any that are on sale\n- NEVER make up product names that aren't in the list above or in your earlier replies";
     }
 
     const modeCtx = mode === "design"
       ? "\n\nDESIGN MODE. Gather vision quickly (1-2 questions max), then use generate_design_brief. Write an extremely detailed image_prompt for luxury Indian menswear. In this mode no product cards are shown. If the customer asks to see ready-made pieces from the collection, tell them to tap the Style Me tab at the top to browse the live collection. Never say the catalog is unavailable or that you are having trouble reaching it."
-      : `\n\nSTYLE ME MODE. The widget searched asukacouture.com and is showing product cards.${productContext || "\n\nNo products were found for this search. DON'T say 'I can't access the catalog'. Instead say 'I couldn't find an exact match for that — could you try a different garment type like kurta set, sherwani, or bandhgala?' Also suggest WhatsApp +91 9063356542 for personalized help."}\n\nKeep your response concise — 2-3 sentences max since the products are already visible as cards. Don't repeat all product names — just highlight 1-2 standout picks and give a styling tip.`;
+      : `\n\nSTYLE ME MODE. The widget searched asukacouture.com and is showing product cards.${productContext || "\n\nNo products were found for this search. DON'T say 'I can't access the catalog'. Instead say 'I couldn't find an exact match for that — could you try a different garment type like kurta set, sherwani, or bandhgala?' Also suggest WhatsApp +91 9063356542 for personalized help."}\n\nThe cards are already visible, so follow HOW TO GIVE A GREAT STYLE ME ANSWER: 3 to 5 short sentences, your top pick first, and don't list every card.`;
 
     // The server can't search the catalog (Shopify blocks Vercel); the widget does it in the browser.
     // So never offer search_products to the model, in any mode.
