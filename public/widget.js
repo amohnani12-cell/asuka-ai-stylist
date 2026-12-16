@@ -26,8 +26,10 @@
   function esc(s){return s?s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"):""}
 
   /* ─── CLIENT-SIDE PRODUCT SEARCH WITH SMART FALLBACKS ─── */
-  const GARMENTS = ["sherwani","kurta bundi","kurta set","kurta","bandhgala","indo western","indo-western","tuxedo","suit","blazer","shirt","co-ord","co ord","jacket","stole","juttis","shoes"];
-  const STOP = ["show","me","for","a","the","in","with","and","or","any","some","options","ideas","want","need","looking","please","can","you","find","get","have","best","good","nice","i","my","would","like","outfit","wear","something","dress"];
+  const GARMENTS = ["sherwani","kurta bundi","kurta set","kurta","bandhgala","indo western","indo-western","tuxedo","suit","blazer","shirt","co-ord","co ord","jacket","stole","juttis","shoes","bundi"];
+  const STOP = ["show","me","for","a","the","in","with","and","or","any","some","options","ideas","want","need","looking","please","can","you","find","get","have","best","good","nice","i","my","would","like","outfit","wear","something","dress","only","just","but","instead","dont","don't","want"];
+  const PLURALS = {sets:"set",kurtas:"kurta",sherwanis:"sherwani",bundis:"bundi",bandhgalas:"bandhgala",tuxedos:"tuxedo",suits:"suit",blazers:"blazer",shirts:"shirt",jackets:"jacket",stoles:"stole"};
+  const NEGATE = ["not","without","except","excluding","no"];
 
   async function doSearch(q, limit) {
     try {
@@ -36,46 +38,68 @@
       const d = await r.json();
       return (d.resources?.results?.products || []).map(p => {
         const pr = parseFloat(p.price), cp = parseFloat(p.compare_at_price_max||p.compare_at_price||0), sale = cp>0&&cp>pr;
-        return { title:p.title, handle:p.handle, price:`₹${pr.toLocaleString("en-IN")}`, priceRaw:pr, onSale:sale, discount:sale?Math.round(((cp-pr)/cp)*100):0, compareAtPrice:sale?`₹${cp.toLocaleString("en-IN")}`:null, image:p.image||p.featured_image?.url||null, url:`/products/${p.handle}` };
+        return { title:p.title, handle:p.handle, type:p.type||"", price:`₹${pr.toLocaleString("en-IN")}`, priceRaw:pr, onSale:sale, discount:sale?Math.round(((cp-pr)/cp)*100):0, compareAtPrice:sale?`₹${cp.toLocaleString("en-IN")}`:null, image:p.image||p.featured_image?.url||null, url:`/products/${p.handle}` };
       });
     } catch(e) { return []; }
   }
 
+  // Split the question into what the customer wants and what they ruled out ("not kurta bundi", "without bundi")
+  function parseQuery(query) {
+    const raw = query.toLowerCase();
+    // A "no" that opens the message and is followed by a comma is an answer ("No, ..."), not a "no X"
+    const words = raw.replace(/^\s*no\s*[,.!]+/, " ").replace(/[?!.,]/g," ").split(/\s+/).filter(Boolean).map(w => PLURALS[w] || w);
+    const keep = [], excluded = [];
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      const two = (w === "other" && words[i+1] === "than") || ((w === "dont" || w === "don't") && words[i+1] === "want");
+      if (NEGATE.includes(w) || two) {
+        let j = i + (two ? 2 : 1);
+        const rest = words.slice(j).join(" ");
+        const g = GARMENTS.find(g => rest === g || rest.startsWith(g + " "));
+        if (g) {
+          excluded.push(...g.split(" ").filter(x => x !== "kurta" && x !== "set"));
+          if (g === "kurta" || g === "kurta set") excluded.push("kurta");
+          j += g.split(" ").length;
+          if (words[j] === "set") j++;
+        } else if (words[j] && words[j].length > 2 && !STOP.includes(words[j])) {
+          excluded.push(words[j]); j++;
+        }
+        i = j - 1;
+        continue;
+      }
+      keep.push(w);
+    }
+    const q = keep.join(" ");
+    let garment = "";
+    for (const g of GARMENTS) { if ((" " + q + " ").includes(" " + g + " ")) { garment = g; break; } }
+    const meaningful = keep.filter(w => w.length > 2 && !STOP.includes(w) && !NEGATE.includes(w));
+    return { garment, meaningful, excluded: [...new Set(excluded)] };
+  }
+
   async function searchProductsLocal(query, limit) {
     limit = limit || 4;
-    const q = query.toLowerCase().replace(/[?!.,]/g,"").trim();
+    const { garment, meaningful, excluded } = parseQuery(query);
+    const asksBundi = meaningful.includes("bundi");
+    const isOut = p => { const t = (p.title + " " + p.type).toLowerCase(); return excluded.some(x => t.includes(x)); };
+    // A plain "kurta set" request shows plain kurta sets before kurta bundi sets
+    const rank = list => (garment === "kurta set" || garment === "kurta") && !asksBundi
+      ? [...list.filter(p => !/bundi/i.test(p.title + " " + p.type)), ...list.filter(p => /bundi/i.test(p.title + " " + p.type))]
+      : list;
+    const pick = list => rank(list.filter(p => !isOut(p))).slice(0, limit);
 
-    // Extract garment type from query
-    let garment = "";
-    for (const g of GARMENTS) { if (q.includes(g)) { garment = g; break; } }
-
-    // Extract meaningful words (remove stop words)
-    const meaningful = q.split(/\s+/).filter(w => w.length > 2 && !STOP.includes(w));
-
-    // Strategy 1: Full meaningful query
-    let results = await doSearch(meaningful.join(" "), limit);
-    if (results.length) return results;
-
-    // Strategy 2: Just garment type + color/fabric words
+    const tries = [];
+    if (meaningful.length) tries.push(meaningful.join(" "));
     if (garment) {
-      const extras = meaningful.filter(w => w !== garment && !garment.includes(w));
-      if (extras.length) {
-        results = await doSearch(garment + " " + extras[0], limit);
-        if (results.length) return results;
-      }
-      // Strategy 3: Just garment type alone
-      results = await doSearch(garment, limit);
+      const extras = meaningful.filter(w => !garment.split(" ").includes(w));
+      if (extras.length) tries.push(garment + " " + extras[0]);
+      tries.push(garment);
+    }
+    for (const w of meaningful) if (w.length > 3) tries.push(w);
+
+    for (const t of [...new Set(tries)]) {
+      const results = pick(await doSearch(t, 10));
       if (results.length) return results;
     }
-
-    // Strategy 4: Try each meaningful word individually
-    for (const w of meaningful) {
-      if (w.length > 3) {
-        results = await doSearch(w, limit);
-        if (results.length) return results;
-      }
-    }
-
     return [];
   }
 
