@@ -3,6 +3,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { STYLIST_SYSTEM_PROMPT, TOOLS, STORE_INFO, WHATSAPP_NUMBER } from "@/lib/prompts";
 
 const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
+const MODEL = process.env.STYLIST_MODEL || "claude-haiku-5-5";
+const MAX_HISTORY = 10; // last 10 messages (about 5 back-and-forths)
 
 async function generateDesignImage(prompt) {
   const token = process.env.REPLICATE_API_TOKEN;
@@ -102,10 +104,13 @@ export async function POST(request) {
     const { messages, mode, clientProducts } = await request.json();
     if (!messages?.length) return NextResponse.json({ error: "Messages required" }, { status: 400 });
 
-    const claudeMessages = messages.map(m => ({
+    // Send only the last few turns, not the whole chat, to keep each call small
+    let claudeMessages = messages.slice(-MAX_HISTORY).map(m => ({
       role: m.role === "bot" ? "assistant" : m.role,
       content: m.text || m.content,
     }));
+    while (claudeMessages.length && claudeMessages[0].role !== "user") claudeMessages.shift();
+    if (!claudeMessages.length) return NextResponse.json({ error: "Messages required" }, { status: 400 });
 
     // Build product context from client-side search
     let productContext = "";
@@ -124,9 +129,15 @@ export async function POST(request) {
     // Remove search_products tool in style mode (widget handles it)
     const tools = mode === "design" ? TOOLS : TOOLS.filter(t => t.name !== "search_products");
 
+    // Stable prompt first (cached), per-request context after it
+    const system = [
+      { type: "text", text: STYLIST_SYSTEM_PROMPT, cache_control: { type: "ephemeral" } },
+      { type: "text", text: modeCtx },
+    ];
+
     let response = await client.messages.create({
-      model: "claude-sonnet-4-20250514", max_tokens: 1024,
-      system: STYLIST_SYSTEM_PROMPT + modeCtx, tools, messages: claudeMessages,
+      model: MODEL, max_tokens: 1024, thinking: { type: "disabled" },
+      system, tools, messages: claudeMessages,
     });
 
     const toolResults = [];
@@ -141,13 +152,15 @@ export async function POST(request) {
         results.push({ type: "tool_result", tool_use_id: tu.id, content: JSON.stringify(result) });
       }
       response = await client.messages.create({
-        model: "claude-sonnet-4-20250514", max_tokens: 1024,
-        system: STYLIST_SYSTEM_PROMPT + modeCtx, tools,
+        model: MODEL, max_tokens: 1024, thinking: { type: "disabled" },
+        system, tools,
         messages: [...claudeMessages, { role: "assistant", content: response.content }, { role: "user", content: results }],
       });
     }
 
-    const replyText = response.content.filter(b => b.type === "text").map(b => b.text).join("\n");
+    let replyText = response.content.filter(b => b.type === "text").map(b => b.text).join("\n");
+    if (!replyText.trim()) replyText = "I couldn't answer that one. Could you rephrase it, or message us on WhatsApp at +91 9063356542?";
+    console.log("usage", JSON.stringify(response.usage));
     const res = { reply: replyText, products: clientProducts || [], design: null, stores: null };
     for (const r of toolResults) {
       if (r.type === "design_brief") res.design = r.data;
