@@ -117,11 +117,11 @@ export async function POST(request) {
     // Build product context from client-side search
     let productContext = "";
     if (clientProducts?.length) {
-      productContext = "\n\n⚠️ CRITICAL: These are the ONLY products being shown to the customer as visual cards. You MUST ONLY mention products from THIS list. Do NOT invent or hallucinate product names that are not in this list.\n\n[PRODUCTS VISIBLE TO CUSTOMER RIGHT NOW]:\n" +
+      productContext = "\n\n⚠️ CRITICAL: These are the ONLY products being shown to the customer as visual cards. For new suggestions, ONLY mention products from THIS list. Do NOT invent or hallucinate product names that are not in this list.\n\n[PRODUCTS VISIBLE TO CUSTOMER RIGHT NOW]:\n" +
         clientProducts.map((p, i) =>
           `${i+1}. "${p.title}" — ${p.price}${p.onSale ? ` (was ${p.compareAtPrice}, ${p.discount}% OFF!)` : ""}`
         ).join("\n") +
-        "\n\n[RULES]:\n- ONLY reference products from the list above by their EXACT title\n- The customer sees these as cards with images — don't describe what they look like\n- Give styling tips for the products SHOWN, not imaginary products\n- If these don't match what the customer asked for, say 'Here are some pieces from our collection that could work' and explain why\n- Highlight any that are on sale\n- NEVER make up product names that aren't in the list above";
+        "\n\n[RULES]:\n- Products you named in your earlier replies were real cards shown to the customer at that time. Never take them back, call them unconfirmed or ask the customer to disregard them.\n- For NEW suggestions, ONLY reference products from the list above by their EXACT title\n- The customer sees these as cards with images — don't describe what they look like\n- Give styling tips for the products SHOWN, not imaginary products\n- If these don't match what the customer asked for, say 'Here are some pieces from our collection that could work' and explain why\n- Highlight any that are on sale\n- NEVER make up product names that aren't in the list above or in your earlier replies";
     }
 
     const modeCtx = mode === "design"
